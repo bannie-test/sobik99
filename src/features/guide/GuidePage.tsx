@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { t } from '../../cube-tools/utils/i18n.js';
 import { blindfoldPage } from '../../cube-tools/pages-blindfold.js';
 import { InteractiveView } from '../../shared/ui/InteractiveView';
@@ -61,6 +61,25 @@ export default function GuidePage({ query, compact = false }: { query: URLSearch
   const puzzle = (compact && compactPuzzle) || (isPuzzle(requested) ? requested : '3x3');
   const [blindfold, setBlindfold] = useState(query.get('lesson') === 'blindfold');
   const lesson = lessons[puzzle];
+  const [navOpen, setNavOpen] = useState(false);
+  const sidebar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!navOpen) return;
+    const onPointer = (event: PointerEvent) => {
+      if (!sidebar.current?.contains(event.target as Node)) setNavOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setNavOpen(false);
+      sidebar.current?.querySelector<HTMLButtonElement>('.guide-nav-toggle')?.focus();
+    };
+    document.addEventListener('pointerdown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [navOpen]);
   const wideLayout = typeof matchMedia === 'undefined' || matchMedia('(min-width: 761px)').matches;
 
   return (
@@ -73,9 +92,15 @@ export default function GuidePage({ query, compact = false }: { query: URLSearch
         <p>{lesson.intro}</p>
       </div>}
       <div className="guide-layout">
-        <aside className="guide-sidebar guide-leftnav">
+        <aside className="guide-sidebar guide-leftnav" ref={sidebar} data-open={navOpen}>
           <small>{t('CHỌN HÌNH KHỐI', 'CHOOSE A PUZZLE')}</small>
-          <nav aria-label={t('Loại Rubik', 'Puzzle types')}>
+          <button type="button" className="guide-nav-toggle" aria-expanded={navOpen} aria-controls="guide-puzzle-nav"
+            onClick={() => setNavOpen(!navOpen)}>
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"
+              strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+            {t('Loại Rubik', 'Puzzle type')}
+          </button>
+          <nav id="guide-puzzle-nav" aria-label={t('Loại Rubik', 'Puzzle types')} onClick={() => setNavOpen(false)}>
             {puzzleTypes.filter(isPuzzle).map((type) => compact ? (
               <button key={type} type="button" data-guide-puzzle={type}
                 aria-current={type === puzzle && !blindfold ? 'page' : undefined}

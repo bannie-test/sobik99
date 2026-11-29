@@ -40,6 +40,17 @@ describe('GuidePage', () => {
     expect(screen.getByText('CUBE SCHOOL / 3x3')).toBeInTheDocument();
   });
 
+  it('toggles the puzzle-type menu from the hamburger button', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<GuidePage query={new URLSearchParams()} />);
+    const toggle = screen.getByRole('button', { name: 'Loại Rubik' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await user.keyboard('{Escape}');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('shows practice algorithms for non-3x3 puzzles', () => {
     renderWithProviders(<GuidePage query={new URLSearchParams('puzzle=4x4')} />);
     expect(screen.getByText('OLL parity · một cặp cạnh lật tại UF')).toBeInTheDocument();
