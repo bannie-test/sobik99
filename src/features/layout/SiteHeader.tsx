@@ -1,4 +1,85 @@
+import { useEffect, useId, useRef, useState } from 'react';
 import { language, setLanguage, t } from '../../cube-tools/utils/i18n.js';
+
+const ICON = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;
+const GearIcon = () => (
+  <svg viewBox="0 0 24 24" width="18" height="18" {...ICON}>
+    <circle cx="12" cy="12" r="3" />
+    <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+  </svg>
+);
+const CompactIcon = () => (
+  <svg viewBox="0 0 24 24" width="18" height="18" {...ICON}>
+    <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" />
+  </svg>
+);
+const GlobeIcon = () => (
+  <svg viewBox="0 0 24 24" width="18" height="18" {...ICON}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+  </svg>
+);
+
+/** Nút bánh răng mở menu cài đặt: chế độ thu gọn và ngôn ngữ. */
+function SettingsMenu({ compact, onCompactChange }: { compact: boolean; onCompactChange: (value: boolean) => void }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setOpen(false);
+      root.current?.querySelector<HTMLButtonElement>('.settings-trigger')?.focus();
+    };
+    document.addEventListener('pointerdown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  return (
+    <div className="site-settings" ref={root}>
+      <button type="button" className="settings-trigger" aria-expanded={open} aria-controls={menuId}
+        onClick={() => setOpen(!open)}>
+        <GearIcon />
+        <span>{t('Cài đặt', 'Settings')}</span>
+      </button>
+      <div id={menuId} className="settings-menu" hidden={!open}>
+        <label className="site-switch">
+          <CompactIcon />
+          <span className="settings-label">{t('Thu gọn', 'Compact')}</span>
+          <input
+            id="compact-mode"
+            type="checkbox"
+            role="switch"
+            checked={compact}
+            onChange={(event) => onCompactChange(event.currentTarget.checked)}
+          />
+          <span className="site-switch-track" aria-hidden="true" />
+        </label>
+        <label className="site-switch">
+          <GlobeIcon />
+          <span className="settings-label">English</span>
+          <input
+            id="site-language"
+            type="checkbox"
+            role="switch"
+            aria-label={t('Dùng tiếng Anh', 'Use English')}
+            checked={language === 'en'}
+            onChange={(event) => setLanguage(event.currentTarget.checked ? 'en' : 'vi')}
+          />
+          <span className="site-switch-track" aria-hidden="true" />
+        </label>
+      </div>
+    </div>
+  );
+}
 
 const NAV_LINKS = [
   ['/', t('Trang chủ', 'Home')],
@@ -15,7 +96,7 @@ export function SiteHeader({ currentPath, compact, onCompactChange }: {
   compact: boolean;
   onCompactChange: (value: boolean) => void;
 }) {
-  const wordmark = <>SOBIK<span>99</span><i>✳</i></>;
+  const wordmark = <>SOBIK<span>99</span></>;
   return (
     <header className="site-nav">
       {compact ? <span className="wordmark">{wordmark}</span> : (
@@ -31,31 +112,7 @@ export function SiteHeader({ currentPath, compact, onCompactChange }: {
           ))}
       </nav>
       <div className="site-controls">
-        <label className="site-switch">
-          <input
-            id="compact-mode"
-            type="checkbox"
-            role="switch"
-            checked={compact}
-            onChange={(event) => onCompactChange(event.currentTarget.checked)}
-          />
-          <span className="site-switch-track" aria-hidden="true" />
-          {t('Thu gọn', 'Compact')}
-        </label>
-        <label className="site-switch language-switch">
-          <input
-            id="site-language"
-            type="checkbox"
-            role="switch"
-            aria-label={t('Dùng tiếng Anh', 'Use English')}
-            checked={language === 'en'}
-            onChange={(event) => setLanguage(event.currentTarget.checked ? 'en' : 'vi')}
-          />
-          <span className="language-segments" aria-hidden="true">
-            <span>VI</span>
-            <span>EN</span>
-          </span>
-        </label>
+        <SettingsMenu compact={compact} onCompactChange={onCompactChange} />
       </div>
     </header>
   );
@@ -64,7 +121,7 @@ export function SiteHeader({ currentPath, compact, onCompactChange }: {
 export function SiteFooter() {
   return (
     <footer className="site-footer">
-      <a href="#/" className="wordmark">SOBIK<span>99</span> ✳</a>
+      <a href="#/" className="wordmark">SOBIK<span>99</span></a>
       <p>{t('Website Rubik phi thương mại. Mọi thương hiệu thuộc chủ sở hữu tương ứng.', 'A noncommercial cube site. Trademarks belong to their respective owners.')}</p>
       <a href="#/sources">{t('Nguồn hình ảnh ↗', 'Photo credits ↗')}</a>
     </footer>

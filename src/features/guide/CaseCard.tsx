@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import type { AlgorithmCase } from '../../data/types';
-import { useCopy } from '../../shared/hooks/useCopy';
 import { t } from '../../cube-tools/utils/i18n.js';
 
 interface Props {
@@ -10,8 +9,10 @@ interface Props {
   onToggleLearned: (id: string) => void;
 }
 
+/** Bỏ phép xoay z2 (chỉ dùng để đưa mô hình 3D về mặt vàng ở trên). */
+export const reproduceMoves = (setup: string): string => setup.replace(/^z2\s*/, '');
+
 export function CaseCard({ item, learned, onToggleLearned, onPlay }: Props) {
-  const copy = useCopy();
   const [variantIndex, setVariantIndex] = useState(0);
   const variant = item.variants[variantIndex] ?? item.variants[0]!;
   const name = String(item.name);
@@ -48,14 +49,21 @@ export function CaseCard({ item, learned, onToggleLearned, onPlay }: Props) {
         </select>
       </label>
       <code>{variant.alg}</code>
+      <details className="case-reproduce">
+        <summary>{t('Các bước tái hiện', 'Steps to reproduce')}</summary>
+        <ol>
+          <li>{t('Cầm khối đã giải: mặt vàng ở trên, xanh lá ở trước.', 'Hold a solved cube: yellow on top, green in front.')}</li>
+          <li>
+            {t('Xoay để tạo case:', 'Apply the setup:')} <code>{reproduceMoves(variant.setup)}</code>
+          </li>
+          <li>{t('So khối với sơ đồ ở trên.', 'Check the cube against the diagram.')}</li>
+          <li>
+            {t('Giải bằng công thức:', 'Solve it with:')} <code>{variant.alg}</code>
+          </li>
+        </ol>
+      </details>
       <div className="actions">
-        <button className="small-button" onClick={() => copy(variant.alg)}>
-          {t("Sao chép", "Copy")}
-        </button>
-        <button
-          className="small-button primary"
-          onClick={() => onPlay(variantIndex)}
-        >
+        <button className="small-button primary block" onClick={() => onPlay(variantIndex)}>
           {t("▶ Xem cách xoay", "▶ Watch algorithm")}
         </button>
       </div>

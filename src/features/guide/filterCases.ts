@@ -6,21 +6,23 @@ export interface CaseFilters {
   phase: CasePhase;
   term: string;
   group: string;
-  onlyUnlearned: boolean;
+  status: LearnedFilter;
 }
+
+export type LearnedFilter = 'all' | 'learned' | 'unlearned';
 
 /** Lọc case theo giai đoạn, nhóm, trạng thái đã học và từ khóa (tên, nhóm, công thức). */
 export function filterCases(
   cases: readonly AlgorithmCase[],
   learned: readonly string[],
-  { phase, term, group, onlyUnlearned }: CaseFilters,
+  { phase, term, group, status }: CaseFilters,
 ): AlgorithmCase[] {
   const needle = term.trim().toLowerCase();
   return cases.filter(
     (c) =>
       c.type === phase &&
       (!group || c.group === group) &&
-      (!onlyUnlearned || !learned.includes(c.id)) &&
+      (status === 'all' || learned.includes(c.id) === (status === 'learned')) &&
       `${c.type} ${c.name} ${c.group} ${c.group_vi} ${c.moves.join(' ')}`.toLowerCase().includes(needle),
   );
 }

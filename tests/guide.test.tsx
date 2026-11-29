@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { cases } from '../src/data/algorithms';
@@ -12,12 +12,13 @@ beforeEach(() => learnedStore.set([]));
 
 describe('case filtering', () => {
   it('filters by phase, term, group and learned state', () => {
-    const base = { phase: 'oll' as const, term: '', group: '', onlyUnlearned: false };
+    const base = { phase: 'oll' as const, term: '', group: '', status: 'all' as const };
     expect(filterCases(cases, [], base)).toHaveLength(57);
     expect(filterCases(cases, [], { ...base, term: 'OLL 27' }).map((c) => c.id)).toContain('oll-27');
     const [first] = groupsOf(cases, 'oll');
     expect(filterCases(cases, [], { ...base, group: first!.value }).every((c) => c.group === first!.value)).toBe(true);
-    expect(filterCases(cases, ['oll-1'], { ...base, onlyUnlearned: true })).toHaveLength(56);
+    expect(filterCases(cases, ['oll-1'], { ...base, status: 'unlearned' })).toHaveLength(56);
+    expect(filterCases(cases, ['oll-1'], { ...base, status: 'learned' }).map((c) => c.id)).toEqual(['oll-1']);
   });
 
   it('paginates 12 per page and clamps the page', () => {
@@ -60,9 +61,32 @@ describe('GuidePage', () => {
     expect(screen.getByText('57 case · 1 đã đánh dấu học')).toBeInTheDocument();
     expect(JSON.parse(localStorage.getItem('sobik_learned')!)).toEqual(['oll-13']);
 
-    await user.click(screen.getByLabelText('Chưa đánh dấu đã học'));
+    await user.selectOptions(screen.getByLabelText('Trạng thái'), 'unlearned');
     expect(screen.getByText('56 case · 1 đã đánh dấu học')).toBeInTheDocument();
     expect(screen.getByText('Trang 1 / 5')).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Trạng thái'), 'learned');
+    expect(screen.getByText('1 case · 1 đã đánh dấu học')).toBeInTheDocument();
+  });
+
+  it('turns pagination off, switches to list layout and shows reproduce steps', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<GuidePage query={new URLSearchParams()} />);
+    await user.click(screen.getByRole('button', { name: 'OLL · 57' }));
+    await user.click(within(screen.getByRole('group', { name: 'Phân trang' })).getByRole('button', { name: 'Không' }));
+    expect(screen.queryByText(/Trang 1/)).not.toBeInTheDocument();
+    expect(document.querySelectorAll('#case-grid article')).toHaveLength(57);
+    expect(localStorage.getItem('sobik_case_paginate')).toBe('false');
+
+    await user.click(screen.getByRole('button', { name: 'Danh sách' }));
+    expect(document.getElementById('case-grid')).toHaveClass('is-list');
+
+    const card = document.getElementById('case-oll-27')!;
+    const steps = within(card).getByText('Các bước tái hiện').closest('details')!;
+    const oll27 = cases.find((c) => c.id === 'oll-27')!;
+    expect(steps).toHaveTextContent(oll27.variants[0]!.setup.replace(/^z2 /, ''));
+    expect(within(card).queryByRole('button', { name: 'Sao chép' })).not.toBeInTheDocument();
+    localStorage.removeItem('sobik_case_paginate');
+    localStorage.removeItem('sobik_case_layout');
   });
 
   it('changes the image and formula when another variant is selected', async () => {

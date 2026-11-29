@@ -9,10 +9,41 @@ import { useStore } from '../../shared/store/createStore';
 import { useToast } from '../../shared/ui/Toast';
 import { CaseCard } from './CaseCard';
 import { CrossWorkshop } from './CrossWorkshop';
-import { CASES_PER_PAGE, filterCases, groupsOf, paginate } from './filterCases';
+import { CASES_PER_PAGE, filterCases, groupsOf, paginate, type LearnedFilter } from './filterCases';
+import { read, write } from '../../shared/lib/storage';
 import { learnedStore, toggleLearned } from './learnedStore';
 
 type Phase = 'cross' | CasePhase;
+type Layout = 'grid' | 'list';
+
+const PAGINATE_KEY = 'sobik_case_paginate';
+const LAYOUT_KEY = 'sobik_case_layout';
+
+/** Giá trị lưu trong localStorage, tự ghi lại khi đổi. */
+function usePersisted<T>(key: string, fallback: T, valid: (v: unknown) => boolean) {
+  const [value, setValue] = useState<T>(() => read(key, fallback, valid));
+  return [value, (next: T) => { setValue(next); write(key, next); }] as const;
+}
+
+function Segmented<T extends string | boolean>({ label, value, options, onChange }: {
+  label: string;
+  value: T;
+  options: [T, string][];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div className="segmented" role="group" aria-label={label}>
+      <span>{label}</span>
+      <div>
+        {options.map(([option, text]) => (
+          <button key={String(option)} type="button" aria-pressed={option === value} onClick={() => onChange(option)}>
+            {text}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 const PHASES: [Phase, string][] = [
   ['cross', 'Cross'],
@@ -31,7 +62,9 @@ export function CaseLibrary({ query, compact }: { query: URLSearchParams; compac
   const [phase, setPhase] = useState<Phase>(target?.type ?? requestedPhase ?? 'f2l');
   const [term, setTerm] = useState('');
   const [group, setGroup] = useState('');
-  const [onlyUnlearned, setOnlyUnlearned] = useState(false);
+  const [status, setStatus] = useState<LearnedFilter>('all');
+  const [paginated, setPaginated] = usePersisted(PAGINATE_KEY, true, (v) => typeof v === 'boolean');
+  const [layout, setLayout] = usePersisted<Layout>(LAYOUT_KEY, 'grid', (v) => v === 'grid' || v === 'list');
   const [view, setView] = useState<'algorithms' | 'intuitive'>('algorithms');
   const [requestedPage, setPage] = useState(() => target ? Math.floor(cases.filter((item) => item.type === target.type).indexOf(target) / CASES_PER_PAGE) : 0);
   const intuitive = phase === 'f2l' && view === 'intuitive';
@@ -64,10 +97,10 @@ export function CaseLibrary({ query, compact }: { query: URLSearchParams; compac
   const isCross = phase === 'cross';
   const groups = useMemo(() => (isCross ? [] : groupsOf(cases, phase)), [isCross, phase]);
   const filtered = useMemo(
-    () => (isCross ? [] : filterCases(cases, learned, { phase, term, group, onlyUnlearned })),
-    [isCross, phase, term, group, onlyUnlearned, learned],
+    () => (isCross ? [] : filterCases(cases, learned, { phase, term, group, status })),
+    [isCross, phase, term, group, status, learned],
   );
-  const { total, page, items } = paginate(filtered, requestedPage);
+  const { total, page, items } = paginated ? paginate(filtered, requestedPage) : { total: 1, page: 0, items: filtered };
   const learnedInPhase = cases.filter((c) => c.type === phase && learned.includes(c.id)).length;
 
   return (
@@ -127,16 +160,22 @@ export function CaseLibrary({ query, compact }: { query: URLSearchParams; compac
             ))}
           </select>
         </label>
-        <label className="checkbox-label">
-          <input
-            type="checkbox"
-            id="unlearned"
-            checked={onlyUnlearned}
-            onChange={(e) => onFilter(setOnlyUnlearned)(e.target.checked)}
-          />{' '}
-          {t('Chưa đánh dấu đã học', 'Unlearned only')}
+        <label>
+          {t('Trạng thái', 'Status')}
+          <select id="case-status" value={status} onChange={(e) => onFilter(setStatus)(e.target.value as LearnedFilter)}>
+            <option value="all">{t('Tất cả', 'All')}</option>
+            <option value="learned">{t('Đã học', 'Learned')}</option>
+            <option value="unlearned">{t('Chưa học', 'Not learned')}</option>
+          </select>
         </label>
       </div>
+      {!isCross && <div className="case-view-options">
+        <Segmented label={t('Phân trang', 'Pagination')} value={paginated}
+          options={[[true, t('Có', 'On')], [false, t('Không', 'Off')]]}
+          onChange={(v) => { setPaginated(v); setPage(0); }} />
+        <Segmented<Layout> label={t('Bố cục', 'Layout')} value={layout}
+          options={[['grid', t('Lưới', 'Grid')], ['list', t('Danh sách', 'List')]]} onChange={setLayout} />
+      </div>}
       <p className="case-count" aria-live="polite">
         {isCross
           ? t('Cross là bài toán lập kế hoạch, không phải danh sách công thức cố định.', 'Cross is a planning exercise.')
@@ -145,7 +184,7 @@ export function CaseLibrary({ query, compact }: { query: URLSearchParams; compac
       {isCross ? (
         <CrossWorkshop compact={compact} />
       ) : (
-        <div id="case-grid" className="case-grid">
+        <div id="case-grid" className={`case-grid${layout === 'list' ? ' is-list' : ''}`}>
           {items.length ? (
             items.map((c) => (
               <CaseCard key={c.id} item={c} learned={learned.includes(c.id)} onToggleLearned={onToggleLearned} onPlay={(variant) => playCase(filtered, filtered.indexOf(c), variant)} />
@@ -156,7 +195,7 @@ export function CaseLibrary({ query, compact }: { query: URLSearchParams; compac
         </div>
       )}
       <div id="case-pagination">
-        {!isCross && total > 1 && (
+        {!isCross && paginated && total > 1 && (
           <>
             <button className="button secondary" id="case-prev" disabled={page === 0} onClick={() => setPage(page - 1)}>
               ← Trước

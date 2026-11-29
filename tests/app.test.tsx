@@ -30,12 +30,14 @@ describe('App', () => {
     const user = userEvent.setup();
     await navigate('#/sources');
     renderWithProviders(<App />);
+    await user.click(screen.getByRole('button', { name: 'Cài đặt' }));
     await user.click(screen.getByRole('switch', { name: 'Thu gọn' }));
     expect(await screen.findByText('CUBE SCHOOL / 3x3')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '2x2' }));
     expect(screen.getByText('CUBE SCHOOL / 2x2')).toBeInTheDocument();
     expect(location.hash).toBe('#/sources');
     expect(localStorage.getItem('sobik_compact_mode')).toBe('true');
+    await user.click(screen.getByRole('button', { name: 'Cài đặt' }));
     await user.click(screen.getByRole('switch', { name: 'Thu gọn' }));
     expect(await screen.findByRole('heading', { name: 'Nguồn hình ảnh' })).toBeInTheDocument();
   });

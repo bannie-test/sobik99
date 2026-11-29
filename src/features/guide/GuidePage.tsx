@@ -1,9 +1,9 @@
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { t } from '../../cube-tools/utils/i18n.js';
 import { blindfoldPage } from '../../cube-tools/pages-blindfold.js';
 import { InteractiveView } from '../../shared/ui/InteractiveView';
 import { puzzleTypes } from '../../cube-tools/data/puzzles.js';
-import { lessons, notation } from '../../cube-tools/data/lessons.js';
+import { lessons } from '../../cube-tools/data/lessons.js';
 import type { PuzzleType } from '../../data/types';
 import { ExternalLink } from '../../shared/ui/ExternalLink';
 import { usePlayAlgorithm } from './AlgorithmPlayer';
@@ -73,7 +73,7 @@ export default function GuidePage({ query, compact = false }: { query: URLSearch
         <p>{lesson.intro}</p>
       </div>}
       <div className="guide-layout">
-        <aside className="guide-sidebar">
+        <aside className="guide-sidebar guide-leftnav">
           <small>{t('CHỌN HÌNH KHỐI', 'CHOOSE A PUZZLE')}</small>
           <nav aria-label={t('Loại Rubik', 'Puzzle types')}>
             {puzzleTypes.filter(isPuzzle).map((type) => compact ? (
@@ -89,17 +89,6 @@ export default function GuidePage({ query, compact = false }: { query: URLSearch
               onClick={() => setBlindfold(true)}>{t('Bịt mắt', 'Blindfold')}</button> :
               <a href="#/guide?lesson=blindfold" aria-current={blindfold ? 'page' : undefined}>{t('Bịt mắt', 'Blindfold')}</a>}
           </nav>
-          <details className="notation" open={!compact && wideLayout}>
-            <summary>{t('Bảng ký hiệu', 'Move notation')}</summary>
-            <dl>
-              {notation.map(([n, d]) => (
-                <Fragment key={n}>
-                  <dt>{n}</dt>
-                  <dd>{d}</dd>
-                </Fragment>
-              ))}
-            </dl>
-          </details>
         </aside>
         <div className="guide-main" key={puzzle}>
           {blindfold ? <InteractiveView mount={blindfoldPage} /> : <>
