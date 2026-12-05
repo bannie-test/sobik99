@@ -180,16 +180,55 @@ body:has(.timer-display[data-state="running"]) .site-nav nav { visibility: hidde
   min-height: 38px;
   font-size: 12px;
 }
-.case-reproduce { color: #625773; font-size: 12px; }
-.case-reproduce summary { cursor: pointer; font-weight: 600; color: #292339; }
-.case-reproduce ol { margin: 6px 0 0; padding-inline-start: 18px; display: grid; gap: 4px; }
+.case-reproduce {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 0;
+  color: #625773;
+  font-size: 12px;
+}
+.case-reproduce span { font-weight: 700; color: #292339; }
 .algorithm-library .algorithm-card .case-reproduce code {
   display: inline;
   min-height: 0;
-  padding: 1px 5px;
-  font-size: 11px;
+  margin: 0;
+  padding: 2px 6px;
+  background: transparent;
+  border: 1px dashed #b9aecb;
   border-radius: 4px;
+  font-size: 11px;
 }
+/* Chế độ tắt cube 3D: thẻ gọn hơn (5 hàng). */
+@supports (grid-template-rows: subgrid) {
+  .algorithm-library .case-grid:has(.is-minimal) .algorithm-card.is-minimal { grid-row: span 5; }
+}
+.algorithm-library .algorithm-card.is-minimal { grid-template-rows: auto auto auto 1fr auto; }
+.algorithm-library .algorithm-card img.case-cube { height: clamp(120px, 24vw, 170px); }
+.case-related { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 0; padding: 0; list-style: none; }
+.case-related button {
+  padding: 2px 7px;
+  border: 1px solid #cfc4e6;
+  border-radius: 4px;
+  background: #f4eef9;
+  color: #462996;
+  font-size: 11px;
+  cursor: pointer;
+}
+.case-related button:hover { background: #e4d9ff; }
+.algorithm-library .case-family {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 10px 0 -4px;
+  padding-bottom: 6px;
+  border-bottom: 1.5px solid #292339;
+  font-size: 16px;
+}
+.algorithm-library .case-family:first-child { margin-top: 0; }
+.algorithm-library .case-family span { color: #625773; font-size: 12px; font-weight: 600; }
 
 /* Tùy chọn hiển thị: phân trang, bố cục. */
 .case-view-options { display: flex; flex-wrap: wrap; gap: 10px 20px; margin: 14px 0 4px; }
@@ -219,7 +258,7 @@ body:has(.timer-display[data-state="running"]) .site-nav nav { visibility: hidde
   column-gap: 18px;
 }
 .algorithm-library .case-grid.is-list .algorithm-card > * { grid-column: 2; }
-.algorithm-library .case-grid.is-list .algorithm-card > img { grid-column: 1; grid-row: 1 / span 7; align-self: center; height: 140px; }
+.algorithm-library .case-grid.is-list .algorithm-card > img { grid-column: 1; grid-row: 1 / span 6; align-self: center; height: 140px; }
 @media (max-width: 520px) {
   .algorithm-library .case-grid.is-list .algorithm-card { grid-template-columns: 92px minmax(0, 1fr); column-gap: 10px; }
   .algorithm-library .case-grid.is-list .algorithm-card > img { height: 92px; align-self: start; }
@@ -314,3 +353,5 @@ body:has(.timer-display[data-state="running"]) .site-nav nav { visibility: hidde
   .guide-sidebar.guide-leftnav nav :is(a, button) { min-height: 44px; font-size: 14px; }
   .settings-trigger span { display: none; }
 }
+.algorithm-library .case-grid.is-list:has(.is-minimal) .algorithm-card.is-minimal { grid-row: auto; grid-template-rows: none; }
+.algorithm-library .case-grid.is-list .algorithm-card.is-minimal > img { grid-row: 1 / span 4; }

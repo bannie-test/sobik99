@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { t } from '../../cube-tools/utils/i18n.js';
 import { usePlayCase } from './AlgorithmPlayer';
 import { IntuitiveF2L } from './IntuitiveF2L';
@@ -7,7 +7,8 @@ import type { CasePhase } from '../../data/types';
 import { ExternalLink } from '../../shared/ui/ExternalLink';
 import { useStore } from '../../shared/store/createStore';
 import { useToast } from '../../shared/ui/Toast';
-import { CaseCard } from './CaseCard';
+import { CaseCard, type ImageStyle } from './CaseCard';
+import { solutionInfo, sortBySolution } from './solutionFamilies';
 import { CrossWorkshop } from './CrossWorkshop';
 import { CASES_PER_PAGE, filterCases, groupsOf, paginate, type LearnedFilter } from './filterCases';
 import { read, write } from '../../shared/lib/storage';
@@ -18,6 +19,10 @@ type Layout = 'grid' | 'list';
 
 const PAGINATE_KEY = 'sobik_case_paginate';
 const LAYOUT_KEY = 'sobik_case_layout';
+const GUIDE3D_KEY = 'sobik_case_guide3d';
+const IMAGE_KEY = 'sobik_case_image';
+const GROUP_BY_KEY = 'sobik_case_group_by';
+type GroupBy = 'shape' | 'solution';
 
 /** Giá trị lưu trong localStorage, tự ghi lại khi đổi. */
 function usePersisted<T>(key: string, fallback: T, valid: (v: unknown) => boolean) {
@@ -65,6 +70,10 @@ export function CaseLibrary({ query, compact }: { query: URLSearchParams; compac
   const [status, setStatus] = useState<LearnedFilter>('all');
   const [paginated, setPaginated] = usePersisted(PAGINATE_KEY, true, (v) => typeof v === 'boolean');
   const [layout, setLayout] = usePersisted<Layout>(LAYOUT_KEY, 'grid', (v) => v === 'grid' || v === 'list');
+  const [guide3d, setGuide3d] = usePersisted(GUIDE3D_KEY, true, (v) => typeof v === 'boolean');
+  const [imageStyle, setImageStyle] = usePersisted<ImageStyle>(IMAGE_KEY, 'flat', (v) => v === 'flat' || v === 'cube');
+  const [groupBy, setGroupBy] = usePersisted<GroupBy>(GROUP_BY_KEY, 'shape', (v) => v === 'shape' || v === 'solution');
+  const [jump, setJump] = useState<string | null>(null);
   const [view, setView] = useState<'algorithms' | 'intuitive'>('algorithms');
   const [requestedPage, setPage] = useState(() => target ? Math.floor(cases.filter((item) => item.type === target.type).indexOf(target) / CASES_PER_PAGE) : 0);
   const intuitive = phase === 'f2l' && view === 'intuitive';
@@ -95,12 +104,52 @@ export function CaseLibrary({ query, compact }: { query: URLSearchParams; compac
   };
 
   const isCross = phase === 'cross';
-  const groups = useMemo(() => (isCross ? [] : groupsOf(cases, phase)), [isCross, phase]);
-  const filtered = useMemo(
-    () => (isCross ? [] : filterCases(cases, learned, { phase, term, group, status })),
-    [isCross, phase, term, group, status, learned],
-  );
+  const info = useMemo(() => solutionInfo(cases), []);
+  const bySolution = groupBy === 'solution';
+  const groups = useMemo(() => {
+    if (isCross) return [];
+    if (!bySolution) return groupsOf(cases, phase);
+    const families = new Map<string, { label: string; order: number }>();
+    for (const c of cases) if (c.type === phase) families.set(info.get(c.id)!.family.id, info.get(c.id)!.family);
+    return [...families].sort((a, b) => a[1].order - b[1].order).map(([value, { label }]) => ({ value, label }));
+  }, [isCross, bySolution, phase, info]);
+  const filtered = useMemo(() => {
+    if (isCross) return [];
+    const list = filterCases(cases, learned, { phase, term, group: bySolution ? '' : group, status });
+    if (!bySolution) return list;
+    return sortBySolution(list.filter((c) => !group || info.get(c.id)!.family.id === group), info);
+  }, [isCross, bySolution, phase, term, group, status, learned, info]);
+  const familyCount = useMemo(() => {
+    const count = new Map<string, number>();
+    for (const c of filtered) count.set(info.get(c.id)!.family.id, (count.get(info.get(c.id)!.family.id) ?? 0) + 1);
+    return count;
+  }, [filtered, info]);
   const { total, page, items } = paginated ? paginate(filtered, requestedPage) : { total: 1, page: 0, items: filtered };
+
+  // Nhảy tới case liên quan: mở lại bộ lọc nếu cần, sang đúng trang rồi cuộn tới thẻ.
+  const jumpTo = (id: string) => {
+    if (!filtered.some((c) => c.id === id)) {
+      setTerm('');
+      setGroup('');
+      setStatus('all');
+    }
+    setJump(id);
+  };
+  useEffect(() => {
+    if (!jump) return;
+    const index = filtered.findIndex((c) => c.id === jump);
+    if (index < 0) return;
+    const wanted = paginated ? Math.floor(index / CASES_PER_PAGE) : 0;
+    if (wanted !== page) {
+      setPage(wanted);
+      return;
+    }
+    const card = document.getElementById(`case-${jump}`);
+    document.querySelectorAll('.algorithm-card.focused').forEach((el) => el.classList.remove('focused'));
+    card?.classList.add('focused');
+    card?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+    setJump(null);
+  }, [jump, filtered, page, paginated]);
   const learnedInPhase = cases.filter((c) => c.type === phase && learned.includes(c.id)).length;
 
   return (
@@ -175,6 +224,13 @@ export function CaseLibrary({ query, compact }: { query: URLSearchParams; compac
           onChange={(v) => { setPaginated(v); setPage(0); }} />
         <Segmented<Layout> label={t('Bố cục', 'Layout')} value={layout}
           options={[['grid', t('Lưới', 'Grid')], ['list', t('Danh sách', 'List')]]} onChange={setLayout} />
+        <Segmented<GroupBy> label={t('Nhóm theo', 'Group by')} value={groupBy}
+          options={[['shape', t('Thế giải', 'Case shape')], ['solution', t('Cách giải', 'Solution')]]}
+          onChange={(v) => { setGroupBy(v); setGroup(''); setPage(0); }} />
+        <Segmented label={t('Cube 3D hướng dẫn', '3D guide')} value={guide3d}
+          options={[[true, t('Bật', 'On')], [false, t('Tắt', 'Off')]]} onChange={setGuide3d} />
+        {!guide3d && <Segmented<ImageStyle> label={t('Hình', 'Picture')} value={imageStyle}
+          options={[['flat', t('Mặt phẳng', 'Flat')], ['cube', t('Khối tĩnh', 'Static cube')]]} onChange={setImageStyle} />}
       </div>}
       <p className="case-count" aria-live="polite">
         {isCross
@@ -186,9 +242,20 @@ export function CaseLibrary({ query, compact }: { query: URLSearchParams; compac
       ) : (
         <div id="case-grid" className={`case-grid${layout === 'list' ? ' is-list' : ''}`}>
           {items.length ? (
-            items.map((c) => (
-              <CaseCard key={c.id} item={c} learned={learned.includes(c.id)} onToggleLearned={onToggleLearned} onPlay={(variant) => playCase(filtered, filtered.indexOf(c), variant)} />
-            ))
+            items.map((c, i) => {
+              const family = info.get(c.id)!.family;
+              const newFamily = bySolution && (i === 0 || info.get(items[i - 1]!.id)!.family.id !== family.id);
+              return (
+                <Fragment key={c.id}>
+                  {newFamily && <h3 className="case-family">
+                    {family.label} <span>{familyCount.get(family.id)} case</span>
+                  </h3>}
+                  <CaseCard item={c} learned={learned.includes(c.id)} onToggleLearned={onToggleLearned}
+                    onPlay={(variant) => playCase(filtered, filtered.indexOf(c), variant)}
+                    guide3d={guide3d} imageStyle={imageStyle} solution={info.get(c.id)} bySolution={bySolution} onJump={jumpTo} />
+                </Fragment>
+              );
+            })
           ) : (
             <p className="empty-state">{t('Không có case phù hợp. Thử xóa tìm kiếm hoặc thay nhóm.', 'No cases match. Clear the search or change the group.')}</p>
           )}
@@ -215,7 +282,7 @@ export function CaseLibrary({ query, compact }: { query: URLSearchParams; compac
         )}
       </div>
       {!isCross && <p className="muted">
-        {t('Sơ đồ 2D đặt mặt vàng ở trên, mặt trắng ở dưới. Chọn cách giải để đổi sơ đồ.', 'The 2D diagrams show yellow on top and white below. Select a variant to change the diagram.')}
+        {t('Sơ đồ đặt mặt vàng ở trên, mặt trắng ở dưới. Chọn cách giải để đổi sơ đồ. Ở khối tĩnh, mũi tên chỉ các viên bị khuất ở mặt trái/sau.', 'Diagrams show yellow on top and white below. Select a variant to change the diagram. On the static cube, arrows point to hidden stickers on the left/back faces.')}
       </p>}
       {!compact && <ExternalLink className="source-link" href="https://github.com/lukejacksonn/cube">
         {t('Nguồn case từ Cube Coach (MIT) ↗', 'Cases from Cube Coach (MIT) ↗')}

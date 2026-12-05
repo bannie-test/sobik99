@@ -92,12 +92,44 @@ describe('GuidePage', () => {
     expect(document.getElementById('case-grid')).toHaveClass('is-list');
 
     const card = document.getElementById('case-oll-27')!;
-    const steps = within(card).getByText('Các bước tái hiện').closest('details')!;
+    const steps = within(card).getByText('Tái hiện').closest('p')!;
     const oll27 = cases.find((c) => c.id === 'oll-27')!;
-    expect(steps).toHaveTextContent(oll27.variants[0]!.setup.replace(/^z2 /, ''));
+    expect(steps).toHaveTextContent(`Tái hiện${oll27.variants[0]!.setup.replace(/^z2 /, '')}`);
     expect(within(card).queryByRole('button', { name: 'Sao chép' })).not.toBeInTheDocument();
     localStorage.removeItem('sobik_case_paginate');
     localStorage.removeItem('sobik_case_layout');
+  });
+
+  it('hides the 3D guide and switches between flat and static cube pictures', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<GuidePage query={new URLSearchParams()} />);
+    const card = () => document.getElementById('case-f2l-1')!;
+    expect(within(card()).getByRole('button', { name: /Xem cách xoay/ })).toBeInTheDocument();
+
+    await user.click(within(screen.getByRole('group', { name: 'Cube 3D hướng dẫn' })).getByRole('button', { name: 'Tắt' }));
+    expect(within(card()).queryByRole('button', { name: /Xem cách xoay/ })).not.toBeInTheDocument();
+    expect(within(card()).queryByText('Cách nhận diện')).not.toBeInTheDocument();
+    expect(within(card()).getByText("U R U' R'")).toBeInTheDocument();
+    expect(within(card()).getByText('Tái hiện')).toBeInTheDocument();
+
+    const flat = card().querySelector('img')!.getAttribute('src');
+    await user.click(screen.getByRole('button', { name: 'Khối tĩnh' }));
+    const cube = card().querySelector('img')!;
+    expect(cube.getAttribute('src')).not.toBe(flat);
+    expect(cube).toHaveClass('case-cube');
+    for (const key of ['sobik_case_guide3d', 'sobik_case_image']) localStorage.removeItem(key);
+  });
+
+  it('groups cases by solution family and jumps to related cases', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<GuidePage query={new URLSearchParams()} />);
+    await user.click(screen.getByRole('button', { name: 'OLL · 57' }));
+    await user.click(screen.getByRole('button', { name: 'Cách giải' }));
+    expect(screen.getByRole('heading', { name: /Sune & biến thể/ })).toBeInTheDocument();
+    const sune = document.getElementById('case-oll-27')!;
+    await user.click(within(sune).getByRole('button', { name: /OLL 26/ }));
+    expect(document.getElementById('case-oll-26')).toHaveClass('focused');
+    localStorage.removeItem('sobik_case_group_by');
   });
 
   it('changes the image and formula when another variant is selected', async () => {
@@ -110,5 +142,17 @@ describe('GuidePage', () => {
     const card = select.closest('article')!;
     expect(card.querySelector('code')).toHaveTextContent(pll.variants[1]!.alg);
     expect(card.querySelector('img')!.getAttribute('src')).toContain(pll.variants[1]!.image);
+  });
+});
+
+describe('solution families', () => {
+  it('keeps mirror twins in the same family and reports relations', async () => {
+    const { solutionInfo } = await import('../src/features/guide/solutionFamilies');
+    const info = solutionInfo(cases);
+    const family = (id: string) => info.get(id)!.family.id;
+    expect(family('oll-26')).toBe(family('oll-27'));
+    expect(family('pll-Ja')).toBe(family('pll-Jb'));
+    expect(family('f2l-1')).toBe(family('f2l-2'));
+    expect(info.get('oll-27')!.related).toContainEqual({ id: 'oll-26', name: 'OLL 26', relations: ['mirror', 'inverse'] });
   });
 });
