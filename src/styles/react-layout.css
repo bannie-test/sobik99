@@ -355,3 +355,8 @@ body:has(.timer-display[data-state="running"]) .site-nav nav { visibility: hidde
 }
 .algorithm-library .case-grid.is-list:has(.is-minimal) .algorithm-card.is-minimal { grid-row: auto; grid-template-rows: none; }
 .algorithm-library .case-grid.is-list .algorithm-card.is-minimal > img { grid-row: 1 / span 4; }
+
+/* Điện thoại: ẩn Rubik 3D và Xưởng Rubik khỏi menu. */
+@media (max-width: 760px) {
+  .site-nav nav a.nav-desktop-only { display: none; }
+}

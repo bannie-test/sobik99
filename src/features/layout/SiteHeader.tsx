@@ -91,6 +91,9 @@ const NAV_LINKS = [
   ['/timer', 'Timer'],
 ] as const;
 
+/** Trang cần màn hình lớn (mô hình 3D, xưởng lắp ráp): ẩn khỏi menu trên điện thoại. */
+const DESKTOP_ONLY = new Set<string>(['/workshop', '/simulator']);
+
 export function SiteHeader({ currentPath, compact, onCompactChange }: {
   currentPath: string;
   compact: boolean;
@@ -105,7 +108,7 @@ export function SiteHeader({ currentPath, compact, onCompactChange }: {
       <nav aria-label={t('Điều hướng chính', 'Main navigation')}>
         {compact ? <span className="nav-learn" aria-current="page">{t('Học cách xoay', 'Learn')}</span> :
           NAV_LINKS.map(([path, label]) => (
-            <a key={path} href={`#${path}`} className={path === '/timer' ? 'nav-timer' : path === '/' ? 'nav-home' : undefined}
+            <a key={path} href={`#${path}`} className={path === '/timer' ? 'nav-timer' : path === '/' ? 'nav-home' : DESKTOP_ONLY.has(path) ? 'nav-desktop-only' : undefined}
               aria-current={currentPath === path || (path === '/catalog' && currentPath.startsWith('/cube/')) ? 'page' : undefined}>
               {label}
             </a>
