@@ -22,6 +22,7 @@ const LAYOUT_KEY = 'sobik_case_layout';
 const GUIDE3D_KEY = 'sobik_case_guide3d';
 const IMAGE_KEY = 'sobik_case_image';
 const GROUP_BY_KEY = 'sobik_case_group_by';
+const SETTINGS_OPEN_KEY = 'sobik_case_settings_open';
 type GroupBy = 'shape' | 'solution';
 
 /** Giá trị lưu trong localStorage, tự ghi lại khi đổi. */
@@ -73,6 +74,7 @@ export function CaseLibrary({ query, compact }: { query: URLSearchParams; compac
   const [guide3d, setGuide3d] = usePersisted(GUIDE3D_KEY, true, (v) => typeof v === 'boolean');
   const [imageStyle, setImageStyle] = usePersisted<ImageStyle>(IMAGE_KEY, 'flat', (v) => v === 'flat' || v === 'cube');
   const [groupBy, setGroupBy] = usePersisted<GroupBy>(GROUP_BY_KEY, 'shape', (v) => v === 'shape' || v === 'solution');
+  const [settingsOpen, setSettingsOpen] = usePersisted(SETTINGS_OPEN_KEY, false, (v) => typeof v === 'boolean');
   const [jump, setJump] = useState<string | null>(null);
   const [view, setView] = useState<'algorithms' | 'intuitive'>('algorithms');
   const [requestedPage, setPage] = useState(() => target ? Math.floor(cases.filter((item) => item.type === target.type).indexOf(target) / CASES_PER_PAGE) : 0);
@@ -218,19 +220,38 @@ export function CaseLibrary({ query, compact }: { query: URLSearchParams; compac
           </select>
         </label>
       </div>
-      {!isCross && <div className="case-view-options">
-        <Segmented label={t('Phân trang', 'Pagination')} value={paginated}
-          options={[[true, t('Có', 'On')], [false, t('Không', 'Off')]]}
-          onChange={(v) => { setPaginated(v); setPage(0); }} />
-        <Segmented<Layout> label={t('Bố cục', 'Layout')} value={layout}
-          options={[['grid', t('Lưới', 'Grid')], ['list', t('Danh sách', 'List')]]} onChange={setLayout} />
-        <Segmented<GroupBy> label={t('Nhóm theo', 'Group by')} value={groupBy}
-          options={[['shape', t('Thế giải', 'Case shape')], ['solution', t('Cách giải', 'Solution')]]}
-          onChange={(v) => { setGroupBy(v); setGroup(''); setPage(0); }} />
-        <Segmented label={t('Cube 3D hướng dẫn', '3D guide')} value={guide3d}
-          options={[[true, t('Bật', 'On')], [false, t('Tắt', 'Off')]]} onChange={setGuide3d} />
-        {!guide3d && <Segmented<ImageStyle> label={t('Hình', 'Picture')} value={imageStyle}
-          options={[['flat', t('Mặt phẳng', 'Flat')], ['cube', t('Khối tĩnh', 'Static cube')]]} onChange={setImageStyle} />}
+      {!isCross && <div className="case-settings" data-open={settingsOpen}>
+        <button type="button" className="case-settings-toggle" aria-expanded={settingsOpen}
+          aria-controls="case-view-options" onClick={() => setSettingsOpen(!settingsOpen)}>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8"
+            strokeLinecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
+          <strong>{t('Tùy chỉnh hiển thị', 'Display settings')}</strong>
+          <span className="case-settings-summary">
+            {[
+              paginated ? t('Phân trang', 'Paged') : t('Không phân trang', 'No paging'),
+              layout === 'grid' ? t('Lưới', 'Grid') : t('Danh sách', 'List'),
+              groupBy === 'shape' ? t('Theo thế giải', 'By shape') : t('Theo cách giải', 'By solution'),
+              guide3d ? t('3D bật', '3D on') : t('3D tắt', '3D off'),
+              imageStyle === 'flat' ? t('Mặt phẳng', 'Flat') : t('Khối tĩnh', 'Cube'),
+            ].join(' · ')}
+          </span>
+          <svg className="case-settings-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none"
+            stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+        </button>
+        <div id="case-view-options" className="case-view-options" hidden={!settingsOpen}>
+          <Segmented label={t('Phân trang', 'Pagination')} value={paginated}
+            options={[[true, t('Có', 'On')], [false, t('Không', 'Off')]]}
+            onChange={(v) => { setPaginated(v); setPage(0); }} />
+          <Segmented<Layout> label={t('Bố cục', 'Layout')} value={layout}
+            options={[['grid', t('Lưới', 'Grid')], ['list', t('Danh sách', 'List')]]} onChange={setLayout} />
+          <Segmented<GroupBy> label={t('Nhóm theo', 'Group by')} value={groupBy}
+            options={[['shape', t('Thế giải', 'Case shape')], ['solution', t('Cách giải', 'Solution')]]}
+            onChange={(v) => { setGroupBy(v); setGroup(''); setPage(0); }} />
+          <Segmented label={t('Cube 3D hướng dẫn', '3D guide')} value={guide3d}
+            options={[[true, t('Bật', 'On')], [false, t('Tắt', 'Off')]]} onChange={setGuide3d} />
+          <Segmented<ImageStyle> label={t('Hình', 'Picture')} value={imageStyle}
+            options={[['flat', t('Mặt phẳng', 'Flat')], ['cube', t('Khối tĩnh', 'Static cube')]]} onChange={setImageStyle} />
+        </div>
       </div>}
       <p className="case-count" aria-live="polite">
         {isCross

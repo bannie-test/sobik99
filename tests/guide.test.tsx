@@ -83,6 +83,7 @@ describe('GuidePage', () => {
     const user = userEvent.setup();
     renderWithProviders(<GuidePage query={new URLSearchParams()} />);
     await user.click(screen.getByRole('button', { name: 'OLL · 57' }));
+    await user.click(screen.getByRole('button', { name: /Tùy chỉnh hiển thị/ }));
     await user.click(within(screen.getByRole('group', { name: 'Phân trang' })).getByRole('button', { name: 'Không' }));
     expect(screen.queryByText(/Trang 1/)).not.toBeInTheDocument();
     expect(document.querySelectorAll('#case-grid article')).toHaveLength(57);
@@ -98,6 +99,7 @@ describe('GuidePage', () => {
     expect(within(card).queryByRole('button', { name: 'Sao chép' })).not.toBeInTheDocument();
     localStorage.removeItem('sobik_case_paginate');
     localStorage.removeItem('sobik_case_layout');
+    localStorage.removeItem('sobik_case_settings_open');
   });
 
   it('hides the 3D guide and switches between flat and static cube pictures', async () => {
@@ -106,6 +108,7 @@ describe('GuidePage', () => {
     const card = () => document.getElementById('case-f2l-1')!;
     expect(within(card()).getByRole('button', { name: /Xem cách xoay/ })).toBeInTheDocument();
 
+    await user.click(screen.getByRole('button', { name: /Tùy chỉnh hiển thị/ }));
     await user.click(within(screen.getByRole('group', { name: 'Cube 3D hướng dẫn' })).getByRole('button', { name: 'Tắt' }));
     expect(within(card()).queryByRole('button', { name: /Xem cách xoay/ })).not.toBeInTheDocument();
     expect(within(card()).queryByText('Cách nhận diện')).not.toBeInTheDocument();
@@ -117,19 +120,36 @@ describe('GuidePage', () => {
     const cube = card().querySelector('img')!;
     expect(cube.getAttribute('src')).not.toBe(flat);
     expect(cube).toHaveClass('case-cube');
-    for (const key of ['sobik_case_guide3d', 'sobik_case_image']) localStorage.removeItem(key);
+    for (const key of ['sobik_case_guide3d', 'sobik_case_image', 'sobik_case_settings_open']) localStorage.removeItem(key);
+  });
+
+  it('keeps the settings bar collapsed by default and offers the picture style with the 3D guide on', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<GuidePage query={new URLSearchParams()} />);
+    const toggle = screen.getByRole('button', { name: /Tùy chỉnh hiển thị/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('group', { name: 'Hình' })).not.toBeInTheDocument();
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await user.click(screen.getByRole('button', { name: 'Khối tĩnh' }));
+    const card = document.getElementById('case-f2l-1')!;
+    expect(card.querySelector('img')).toHaveClass('case-cube');
+    expect(within(card).getByRole('button', { name: /Xem cách xoay/ })).toBeInTheDocument();
+    for (const key of ['sobik_case_image', 'sobik_case_settings_open']) localStorage.removeItem(key);
   });
 
   it('groups cases by solution family and jumps to related cases', async () => {
     const user = userEvent.setup();
     renderWithProviders(<GuidePage query={new URLSearchParams()} />);
     await user.click(screen.getByRole('button', { name: 'OLL · 57' }));
+    await user.click(screen.getByRole('button', { name: /Tùy chỉnh hiển thị/ }));
     await user.click(screen.getByRole('button', { name: 'Cách giải' }));
     expect(screen.getByRole('heading', { name: /Sune & biến thể/ })).toBeInTheDocument();
     const sune = document.getElementById('case-oll-27')!;
     await user.click(within(sune).getByRole('button', { name: /OLL 26/ }));
     expect(document.getElementById('case-oll-26')).toHaveClass('focused');
     localStorage.removeItem('sobik_case_group_by');
+    localStorage.removeItem('sobik_case_settings_open');
   });
 
   it('changes the image and formula when another variant is selected', async () => {

@@ -11,7 +11,8 @@ interface Props {
   learned: boolean;
   onPlay: (variant: number) => void;
   onToggleLearned: (id: string) => void;
-  /** Bật: có mô hình 3D hướng dẫn, nhận diện, quan hệ. Tắt: chỉ hình, công thức, bước tái hiện. */
+  /** Bật: có mô hình 3D hướng dẫn, nhận diện, quan hệ. Tắt: chỉ hình, công thức, bước tái hiện.
+   *  Kiểu hình (mặt phẳng / khối tĩnh) áp dụng cho cả hai chế độ. */
   guide3d?: boolean;
   imageStyle?: ImageStyle;
   solution?: SolutionInfo;
@@ -26,7 +27,7 @@ export function CaseCard({ item, learned, onToggleLearned, onPlay, guide3d = tru
   const [variantIndex, setVariantIndex] = useState(0);
   const variant = item.variants[variantIndex] ?? item.variants[0]!;
   const name = String(item.name);
-  const cube = !guide3d && imageStyle === 'cube';
+  const cube = imageStyle === 'cube';
 
   return (
     <article id={`case-${item.id}`} className={`algorithm-card${guide3d ? '' : ' is-minimal'}`}>
